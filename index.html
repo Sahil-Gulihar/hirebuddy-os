@@ -1,0 +1,242 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Data Viewer</title>
+    <style>
+      .controls {
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        margin-bottom: 24px;
+      }
+      .search-box {
+        padding: 8px;
+        border-radius: 6px;
+        border: 1px solid #888;
+        background: #222;
+        color: #eee;
+        font-size: 1em;
+      }
+      .pagination {
+        display: flex;
+        gap: 8px;
+        margin-top: 24px;
+        justify-content: center;
+      }
+      .pagination button {
+        background: #444;
+        color: #fff;
+        border: none;
+        border-radius: 4px;
+        padding: 6px 14px;
+        cursor: pointer;
+        font-size: 1em;
+      }
+      .pagination button.active {
+        background: #4fc3f7;
+        color: #222;
+      }
+      .pagination button:disabled {
+        background: #222;
+        color: #888;
+        cursor: not-allowed;
+      }
+      body {
+        font-family: Arial, sans-serif;
+        margin: 40px;
+        background: #222;
+        color: #eee;
+      }
+      h1 {
+        color: #fff;
+      }
+      .cards {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        margin-top: 24px;
+      }
+      .card {
+        background: #333;
+        border-radius: 12px;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+        padding: 24px;
+        min-width: 280px;
+        max-width: 340px;
+        flex: 1 1 300px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .card .company {
+        font-weight: bold;
+        color: #4fc3f7;
+      }
+      .card .title {
+        font-size: 1.1em;
+        color: #ffd54f;
+      }
+      .card .email,
+      .card .linkedin {
+        word-break: break-all;
+      }
+      .card .status {
+        font-size: 0.9em;
+        color: #81c784;
+      }
+      a {
+        color: #4fc3f7;
+        text-decoration: none;
+      }
+      a:hover {
+        text-decoration: underline;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Data from data.json</h1>
+    <div class="controls">
+      <input
+        type="text"
+        id="search"
+        class="search-box"
+        placeholder="Search by name, company, title, email..."
+      />
+    </div>
+    <div id="data-table">Loading...</div>
+    <div class="pagination" id="pagination"></div>
+    <script>
+      let allData = [];
+      let filteredData = [];
+      let currentPage = 1;
+      const pageSize = 12;
+
+      function renderCards(data) {
+        let html = '<div class="cards">';
+        data.forEach((person) => {
+          html += `<div class="card">
+                    <div class="company">${
+                      person.company || person.company_name || ""
+                    }</div>
+                    <div class="title">${person.title || ""}</div>
+                    <div><strong>Name:</strong> ${
+                      person.full_name || person.name || person.first_name || ""
+                    }</div>
+                    <div class="email"><strong>Email:</strong> <a href="mailto:${
+                      person.email
+                    }">${person.email || ""}</a></div>
+                    <div class="linkedin"><strong>LinkedIn:</strong> <a href="${
+                      person.linkedin_link
+                    }" target="_blank">${person.linkedin_link || ""}</a></div>
+                    <div><strong>Website:</strong> <a href="${
+                      person.company_website_full || person.company_website
+                    }" target="_blank">${
+            person.company_website_full || person.company_website || ""
+          }</a></div>
+                    <div class="status"><strong>Status:</strong> ${
+                      person.status || ""
+                    }</div>
+                 
+                </div>`;
+        });
+        html += "</div>";
+        document.getElementById("data-table").innerHTML = html;
+      }
+
+      function renderPagination(total, page, pageSize) {
+        const pageCount = Math.ceil(total / pageSize);
+        const pagDiv = document.getElementById("pagination");
+        if (pageCount <= 1) {
+          pagDiv.innerHTML = "";
+          return;
+        }
+        let html = "";
+        html += `<button ${
+          page === 1 ? "disabled" : ""
+        } onclick="gotoPage(1)">First</button>`;
+        html += `<button ${page === 1 ? "disabled" : ""} onclick="gotoPage(${
+          page - 1
+        })">Prev</button>`;
+
+        let start = Math.max(1, page - 2);
+        let end = Math.min(pageCount, page + 2);
+
+        if (start > 1) {
+          html += `<span style='padding:0 6px;'>...</span>`;
+        }
+        for (let i = start; i <= end; i++) {
+          html += `<button class="${
+            i === page ? "active" : ""
+          }" onclick="gotoPage(${i})">${i}</button>`;
+        }
+        if (end < pageCount) {
+          html += `<span style='padding:0 6px;'>...</span>`;
+        }
+
+        html += `<button ${
+          page === pageCount ? "disabled" : ""
+        } onclick="gotoPage(${page + 1})">Next</button>`;
+        html += `<button ${
+          page === pageCount ? "disabled" : ""
+        } onclick="gotoPage(${pageCount})">Last</button>`;
+        pagDiv.innerHTML = html;
+      }
+
+      function gotoPage(page) {
+        currentPage = page;
+        updateView();
+      }
+
+      function updateView() {
+        const start = (currentPage - 1) * pageSize;
+        const end = start + pageSize;
+        renderCards(filteredData.slice(start, end));
+        renderPagination(filteredData.length, currentPage, pageSize);
+      }
+
+      function filterData(query) {
+        query = query.trim().toLowerCase();
+        if (!query) return allData;
+        return allData.filter((person) => {
+          return [
+            person.full_name,
+            person.name,
+            person.first_name,
+            person.company,
+            person.company_name,
+            person.title,
+            person.email,
+          ].some((val) => val && val.toLowerCase().includes(query));
+        });
+      }
+
+      window.gotoPage = gotoPage;
+
+      document.getElementById("search").addEventListener("input", function (e) {
+        const query = e.target.value;
+        filteredData = filterData(query);
+        currentPage = 1;
+        updateView();
+      });
+
+      fetch("data.json")
+        .then((response) => response.json())
+        .then((json) => {
+          if (!json.success || !Array.isArray(json.data)) {
+            document.getElementById("data-table").innerHTML =
+              "<p>No valid data found.</p>";
+            return;
+          }
+          allData = json.data;
+          filteredData = allData;
+          updateView();
+        })
+        .catch((err) => {
+          document.getElementById("data-table").innerHTML =
+            "<p>Error loading data.json</p>";
+        });
+    </script>
+  </body>
+</html>
